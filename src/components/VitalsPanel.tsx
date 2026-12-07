@@ -171,9 +171,10 @@ function VitalRows({ current, ageMonths, newestAt }: { current: CurrentVitals; a
   const { t } = useTranslation();
   return (
     <div className="px-3 pb-1.5">
-      {VITALS.filter((v) => v.key !== "height").map((v) => {
+      {/* Only vitals that have a reading: a vital never recorded gets no row. */}
+      {VITALS.filter((v) => v.key !== "height" && current[v.key]).map((v) => {
         const reading = current[v.key];
-        let value = "—";
+        let value = "";
         let unit = "";
         if (reading?.kind === "bp") {
           const ok = reading.sys != null && reading.dia != null;
