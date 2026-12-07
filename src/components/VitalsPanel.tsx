@@ -76,7 +76,8 @@ function Panel({ patientId, encounterId }: { patientId: string; encounterId: str
       style={
         position
           ? { left: position.x, top: position.y, maxHeight: Math.max(200, window.innerHeight - position.y - 10) }
-          : { right: 20, top: 110, maxHeight: "calc(100vh - 130px)" }
+          : // Docked bottom-right, clear of the form page's Cancel / Save bar at the top.
+            { right: 20, bottom: 16, maxHeight: "calc(100vh - 260px)" }
       }
     >
       <div
