@@ -74,22 +74,37 @@ function Panel({ patientId, encounterId }: { patientId: string; encounterId: str
       role="complementary"
       aria-label={t("vitals__title")}
       // z-40 keeps CARE pop-ups (z-50) on top of the panel.
-      className="fixed z-40 w-[270px] overflow-y-auto rounded-xl bg-white text-xs text-[#1F2E2B] shadow-[0_14px_30px_rgba(14,59,51,.22),0_0_0_1px_rgba(14,59,51,.14)]"
-      style={
-        position
-          ? { left: position.x, top: position.y, maxHeight: Math.max(200, window.innerHeight - position.y - 10) }
-          : // Docked bottom-right, clear of the form page's Cancel / Save bar at the top.
-            { right: 20, bottom: 16, maxHeight: "calc(100vh - 260px)" }
-      }
+      className={cn(
+        "fixed z-40 overflow-y-auto bg-white text-xs text-[#1F2E2B] shadow-[0_14px_30px_rgba(14,59,51,.22),0_0_0_1px_rgba(14,59,51,.14)]",
+        // Closed: a small pill. Open: the full card.
+        minimised ? "w-auto rounded-full" : "w-[270px] max-w-[calc(100vw-16px)] rounded-xl",
+        // Docked bottom-right: above the Voice Autofill button, clear of the Cancel / Save bar at the top.
+        // On short screens (phone in landscape) that spot is on the Save button: dock mid-right instead.
+        !position &&
+          "right-4 bottom-[88px] max-h-[calc(100vh-300px)] [@media(max-height:500px)]:top-1/2 [@media(max-height:500px)]:bottom-auto [@media(max-height:500px)]:max-h-[calc(100vh-16px)] [@media(max-height:500px)]:-translate-y-1/2",
+      )}
+      style={position ? { left: position.x, top: position.y, maxHeight: "calc(100vh - 16px)" } : undefined}
     >
       <div
-        className="flex cursor-pointer select-none items-center justify-between bg-[#0E3B33] py-2 pr-2.5 pl-3 text-[#F6F7F2]"
+        className={cn(
+          "flex cursor-grab select-none items-center justify-between bg-[#0E3B33] text-[#F6F7F2] active:cursor-grabbing",
+          minimised ? "gap-1.5 py-1.5 pr-1.5 pl-3" : "py-2 pr-2.5 pl-3",
+        )}
+        // The page must not scroll while the header is dragged with a finger.
+        style={{ touchAction: "none" }}
         title={t("vitals__drag_hint")}
         onPointerDown={onHeaderPointerDown}
         onClick={onHeaderClick}
         onDoubleClick={dock}
+        // Finger taps on the header are handled on pointerup. Cancel the click the browser
+        // would send next: touch adjustment can deliver it to a button under or near the panel.
+        onTouchEnd={(e) => {
+          if (!(e.target as HTMLElement).closest("button")) e.preventDefault();
+        }}
       >
-        <b className="text-[13px] tracking-[.06em] uppercase">{t("vitals__title")}</b>
+        <b className={cn("tracking-[.06em] uppercase", minimised ? "text-[11px]" : "text-[13px]")}>
+          {minimised ? t("vitals__pill") : t("vitals__title")}
+        </b>
         <span className="flex gap-1">
           <HeaderButton label={minimised ? t("vitals__open") : t("vitals__minimise")} onClick={() => setMinimised(!minimised)}>
             {minimised ? "▢" : "—"}

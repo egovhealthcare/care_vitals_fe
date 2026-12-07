@@ -76,7 +76,7 @@
 }
 
 @layer base {
-  :root {
+  .care-vitals-container {
     --radius: 0.5rem;
   }
 

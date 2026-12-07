@@ -1,8 +1,9 @@
 {
   "vitals__title": "Last vitals",
+  "vitals__pill": "Vitals",
   "vitals__minimise": "Minimise",
   "vitals__open": "Open",
-  "vitals__drag_hint": "Drag to move · click to minimise · double-click to put back on the right",
+  "vitals__drag_hint": "Drag to move · tap to open or close · double-click to put back in the corner",
   "vitals__loading": "Loading…",
   "vitals__no_vitals": "No vitals recorded in CARE for this visit yet. Please check with the nursing station.",
   "vitals__patient_unconfirmed": "Could not confirm the patient name. Check before relying on these values.",
