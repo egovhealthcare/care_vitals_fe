@@ -36,20 +36,6 @@ export interface Observation {
   created_by?: UserRef;
 }
 
-export interface QuestionnaireResponse {
-  status?: string;
-  created_date?: string;
-  created_by?: UserRef;
-  questionnaire?: { questions?: Question[] };
-  responses?: { question_id?: string; values?: { value?: string }[] }[];
-}
-
-interface Question {
-  id?: string;
-  text?: string;
-  questions?: Question[];
-}
-
 export interface Patient {
   name?: string;
   gender?: string;
@@ -119,8 +105,19 @@ const DIA = ["8462-4", "8453-3", "8454-1", "8455-8", "271650006", "1091811000000
 const SYS_NAME = /systolic|\bsbp\b|\bsys\b|upper (bp|reading)/i;
 const DIA_NAME = /diastolic|\bdbp\b|\bdia\b|lower (bp|reading)/i;
 
-/** Every vital code, for the `codes` filter of the observation list API. */
-export const VITAL_CODES = [...new Set(VITALS.flatMap((v) => v.codes).concat(SYS, DIA))].join(",");
+const LOINC = "http://loinc.org";
+const SNOMED = "http://snomed.info/sct";
+
+/**
+ * Codes asked for in one `observation/analyse` call (the API allows 20).
+ * analyse matches by code and system only, so every vital must be recorded
+ * with one of these codes.
+ */
+export const ANALYSE_CODES: { system: string; code: string }[] = [
+  ...["85354-9", "55284-4", "8480-6", "8462-4", "8867-4", "8889-8", "8310-5", "59408-5", "2708-6",
+    "9279-1", "2339-0", "15074-8", "41653-7", "29463-7", "8302-2", "39156-5"].map((code) => ({ system: LOINC, code })),
+  ...["271649006", "271650006", "75367002"].map((code) => ({ system: SNOMED, code })),
+];
 
 const SHORT_UNITS: [RegExp, string][] = [
   [/beats?\s*\/\s*min|\/min$|per\s*min/i, "/min"],
@@ -167,46 +164,15 @@ export function kindOf(obs: Observation): Kind | null {
 }
 
 /**
- * BP typed into a form whose "Systolic BP" / "Diastolic BP" questions carry no
- * code is saved only in the form response, not as an observation.
- */
-export function bpFromForms(responses: QuestionnaireResponse[]): BpReading[] {
-  const out: BpReading[] = [];
-  for (const r of responses) {
-    if (r.status === "entered_in_error") continue;
-    const text: Record<string, string> = {};
-    const walk = (qs?: Question[]) => {
-      for (const q of qs ?? []) {
-        if (q.id) text[q.id] = q.text || "";
-        walk(q.questions);
-      }
-    };
-    walk(r.questionnaire?.questions);
-    let sys: number | null = null;
-    let dia: number | null = null;
-    for (const a of r.responses ?? []) {
-      const t = text[a.question_id ?? ""] || "";
-      const v = toNumber(a.values?.[0]?.value);
-      if (v == null) continue;
-      if (sys == null && SYS_NAME.test(t)) sys = v;
-      else if (dia == null && DIA_NAME.test(t)) dia = v;
-    }
-    if (sys != null && dia != null && sys >= 40 && sys <= 300 && dia >= 20 && dia <= 200)
-      out.push({ kind: "bp", sys, dia, at: r.created_date, by: r.created_by });
-  }
-  return out;
-}
-
-/**
  * Latest value of each vital. BP can be stored as one observation with
  * components or "120/80" text, as separate systolic and diastolic observations,
  * or as two plain numbers coded as BP at the same time (higher = systolic).
  * The most recent reading wins.
  */
-export function latestVitals(observations: Observation[], extraBp: BpReading[] = []): CurrentVitals {
+export function latestVitals(observations: Observation[]): CurrentVitals {
   const list = [...observations].sort((a, b) => timeOf(b.effective_datetime) - timeOf(a.effective_datetime));
   const out: CurrentVitals = {};
-  const bps: BpReading[] = [...extraBp];
+  const bps: BpReading[] = [];
   const sysList: ValueReading[] = [];
   const diaList: ValueReading[] = [];
   const bpNumbers: ValueReading[] = [];

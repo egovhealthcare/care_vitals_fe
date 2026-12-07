@@ -1,95 +1,67 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError, get, getPage } from "@/lib/api";
+import { ApiError, get, getPage, post } from "@/lib/api";
 import {
+  ANALYSE_CODES,
   type Allergy,
   type CurrentVitals,
   type Observation,
   type Patient,
-  type QuestionnaireResponse,
-  VITAL_CODES,
   activeAllergies,
-  bpFromForms,
-  isValidDate,
   latestVitals,
-  mergeById,
   previousVisit,
 } from "@/lib/vitals";
 
 export interface VitalsData {
+  patientId: string;
   patient: Patient | null;
   current: CurrentVitals;
+  /** Ids of this encounter's observations, to tell the previous visit apart. */
+  currentIds: Set<string>;
+  updatedAt: Date;
+}
+
+export interface ExtrasData {
   allergies: Allergy[];
   previous: { date: string; vitals: CurrentVitals } | null;
-  updatedAt: Date;
 }
 
 export type VitalsError = "session" | "forbidden" | "failed";
 
-const PAGE = 200;
-const MAX_DEPTH = 1200;
-const HOUR = 60 * 60 * 1000;
-
-const ms = (iso?: string) => (isValidDate(iso) ? new Date(iso).getTime() : 0);
-
-async function loadVitals(patientId: string, encounterId: string, signal: AbortSignal): Promise<VitalsData> {
-  const pid = encodeURIComponent(patientId);
-  const eid = encodeURIComponent(encounterId);
-  const obs = (query: string) => getPage<Observation>(`/api/v1/patient/${pid}/observation/?${query}`, signal);
-
-  const [patient, encAll, encVitals, patAll, patVitals, allergies, forms] = await Promise.all([
-    get<Patient>(`/api/v1/patient/${pid}/`, signal).catch((e) => {
-      if (signal.aborted) throw e;
-      return null;
-    }),
-    // Required: if this fails, the panel shows an error instead of "no vitals".
-    get<{ results: Observation[] }>(`/api/v1/patient/${pid}/observation/?encounter=${eid}&limit=${PAGE}`, signal).then((r) => r.results ?? []),
-    // IPD encounters can have hundreds of chart entries after the last BP, so ask for vitals by code too.
-    obs(`encounter=${eid}&codes=${VITAL_CODES}&limit=${PAGE}`),
-    obs(`limit=${PAGE}`),
-    obs(`codes=${VITAL_CODES}&limit=${PAGE}`),
-    getPage<Allergy>(`/api/v1/patient/${pid}/allergy_intolerance/?limit=50`, signal),
-    getPage<QuestionnaireResponse>(`/api/v1/patient/${pid}/questionnaire_response/?encounter=${eid}&limit=30`, signal),
-  ]);
-
-  let encounterObs = mergeById(encVitals, encAll);
-  const formBp = bpFromForms(forms);
-  let current = latestVitals(encounterObs, formBp);
-
-  // If BP is missing or much older than the other vitals, read further back.
-  const othersNewest = () =>
-    Math.max(0, ...Object.entries(current).filter(([k, r]) => k !== "bp" && r?.at).map(([, r]) => ms(r!.at)));
-  for (
-    let offset = PAGE;
-    offset < MAX_DEPTH && encAll.length >= PAGE && (!current.bp || ms(current.bp.at) < othersNewest() - HOUR);
-    offset += PAGE
-  ) {
-    const more = await obs(`encounter=${eid}&limit=${PAGE}&offset=${offset}`);
-    if (!more.length) break;
-    encounterObs = mergeById(encounterObs, more);
-    current = latestVitals(encounterObs, formBp);
-  }
-
-  const currentIds = new Set(encounterObs.map((o) => o.id));
-  return {
-    patient,
-    current,
-    allergies: activeAllergies(allergies),
-    previous: previousVisit(mergeById(patVitals, patAll), currentIds),
-    updatedAt: new Date(),
-  };
+interface AnalyseResponse {
+  results: { code: { code: string }; results: Observation[] }[];
 }
 
+/** One call: the latest observation for each vital code, optionally within an encounter. */
+async function analyse(patientId: string, encounterId: string | null, pageSize: number, signal: AbortSignal) {
+  const query = encounterId ? `?encounter=${encodeURIComponent(encounterId)}` : "";
+  const res = await post<AnalyseResponse>(
+    `/api/v1/patient/${encodeURIComponent(patientId)}/observation/analyse/${query}`,
+    // Systolic and diastolic come as separate codes; 2 per code lets them pair within 30 minutes.
+    { codes: ANALYSE_CODES, page_size: pageSize },
+    signal,
+  );
+  return res.results.flatMap((r) => r.results ?? []);
+}
+
+const errorOf = (e: unknown): VitalsError => {
+  const status = e instanceof ApiError ? e.status : 0;
+  return status === 401 ? "session" : status === 403 ? "forbidden" : "failed";
+};
+
 /**
- * Loads the panel's data for one encounter and refreshes it every `refreshMs`.
- * A response for a different patient or encounter is never shown: changing
- * the ids aborts the request in flight and clears the data.
+ * Loads this encounter's vitals and refreshes them every `refreshMs`.
+ * Vitals: one `observation/analyse` call per load. The patient record (name,
+ * and age for the child thresholds) is read once per patient.
+ * Changing the ids aborts the request in flight and clears the data, so a
+ * response for another patient is never shown.
  */
 export function useVitals(patientId: string | undefined, encounterId: string | undefined, refreshMs = 60_000) {
   const [data, setData] = useState<VitalsData | null>(null);
   const [error, setError] = useState<VitalsError | null>(null);
   const [loading, setLoading] = useState(false);
   const controller = useRef<AbortController | null>(null);
+  const patientCache = useRef<{ id: string; patient: Patient | null } | null>(null);
 
   const refresh = useCallback(async () => {
     if (!patientId || !encounterId) return;
@@ -98,15 +70,28 @@ export function useVitals(patientId: string | undefined, encounterId: string | u
     controller.current = c;
     setLoading(true);
     try {
-      const result = await loadVitals(patientId, encounterId, c.signal);
-      if (!c.signal.aborted) {
-        setData(result);
-        setError(null);
-      }
-    } catch (e) {
+      const cached = patientCache.current?.id === patientId ? patientCache.current.patient : undefined;
+      const [observations, patient] = await Promise.all([
+        analyse(patientId, encounterId, 2, c.signal),
+        cached !== undefined
+          ? cached
+          : get<Patient>(`/api/v1/patient/${encodeURIComponent(patientId)}/`, c.signal).catch((e) => {
+              if (c.signal.aborted) throw e;
+              return null;
+            }),
+      ]);
       if (c.signal.aborted) return;
-      const status = e instanceof ApiError ? e.status : 0;
-      setError(status === 401 ? "session" : status === 403 ? "forbidden" : "failed");
+      if (patient) patientCache.current = { id: patientId, patient };
+      setData({
+        patientId,
+        patient,
+        current: latestVitals(observations),
+        currentIds: new Set(observations.map((o) => o.id)),
+        updatedAt: new Date(),
+      });
+      setError(null);
+    } catch (e) {
+      if (!c.signal.aborted) setError(errorOf(e));
     } finally {
       if (!c.signal.aborted) setLoading(false);
     }
@@ -124,4 +109,38 @@ export function useVitals(patientId: string | undefined, encounterId: string | u
   }, [refresh, refreshMs]);
 
   return { data, error, loading, refresh };
+}
+
+/**
+ * Allergies and previous-visit vitals: loaded only when the user opens that
+ * section (two calls), and again when the patient changes.
+ */
+export function useExtras(patientId: string | undefined, currentIds: Set<string> | undefined, enabled: boolean) {
+  const [extras, setExtras] = useState<ExtrasData | null>(null);
+  const [error, setError] = useState<VitalsError | null>(null);
+
+  useEffect(() => {
+    setExtras(null);
+    setError(null);
+  }, [patientId]);
+
+  useEffect(() => {
+    if (!enabled || !patientId || !currentIds || extras) return;
+    const c = new AbortController();
+    const pid = encodeURIComponent(patientId);
+    Promise.all([
+      getPage<Allergy>(`/api/v1/patient/${pid}/allergy_intolerance/?limit=50`, c.signal),
+      // Without the encounter filter; this encounter's readings are excluded by id.
+      analyse(patientId, null, 6, c.signal),
+    ])
+      .then(([allergies, all]) => {
+        if (!c.signal.aborted) setExtras({ allergies: activeAllergies(allergies), previous: previousVisit(all, currentIds) });
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) setError(errorOf(e));
+      });
+    return () => c.abort();
+  }, [enabled, patientId, currentIds, extras]);
+
+  return { extras, error };
 }

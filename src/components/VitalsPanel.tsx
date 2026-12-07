@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -6,7 +6,7 @@ import pluginCss from "@/style/index.css?inline";
 
 import { useEncounterRoute } from "@/hooks/useEncounterRoute";
 import { useFloatingPanel } from "@/hooks/useFloatingPanel";
-import { type VitalsError, useVitals } from "@/hooks/useVitals";
+import { type VitalsData, type VitalsError, useExtras, useVitals } from "@/hooks/useVitals";
 import { cn } from "@/lib/cn";
 import { type Flag, flagFor } from "@/lib/thresholds";
 import {
@@ -119,12 +119,12 @@ function Message({ children, error }: { children: React.ReactNode; error?: boole
   return <div className={cn("px-3 py-3 leading-snug text-[#6B7A76]", error && "font-semibold text-[#B03A2E]")}>{children}</div>;
 }
 
-function PanelBody({ data, error }: { data: ReturnType<typeof useVitals>["data"]; error: VitalsError | null }) {
+function PanelBody({ data, error }: { data: VitalsData | null; error: VitalsError | null }) {
   const { t } = useTranslation();
   if (error && !data) return <Message error>{t(`vitals__error_${error}`)}</Message>;
   if (!data) return <Message>{t("vitals__loading")}</Message>;
 
-  const { patient, current, allergies, previous, updatedAt } = data;
+  const { patient, current, currentIds, updatedAt } = data;
   const ageMonths = ageInMonths(patient);
   const sex = patient?.gender === "male" ? t("vitals__male_short") : patient?.gender === "female" ? t("vitals__female_short") : "";
   const newest = newestReading(current);
@@ -152,8 +152,7 @@ function PanelBody({ data, error }: { data: ReturnType<typeof useVitals>["data"]
       ) : (
         <Message>{t("vitals__no_vitals")}</Message>
       )}
-      <AllergyBox names={allergies.map((a) => a.code?.display || t("vitals__allergy_unknown"))} />
-      {previous && <PreviousVisit date={previous.date} vitals={previous.vitals} />}
+      <Extras patientId={data.patientId} currentIds={currentIds} />
       <div className="border-t border-[#EEF2EF] px-3 py-1.5 text-[10.5px] text-[#8A9893]">
         {t("vitals__updated", { time: updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}
       </div>
@@ -217,6 +216,53 @@ function VitalRow({ label, value, unit, flag, staleAt }: { label: string; value:
         {value}
         {unit && <span className="ml-0.5 text-[10.5px] font-medium text-[#6B7A76]">{unit}</span>}
       </span>
+    </div>
+  );
+}
+
+const EXTRAS_KEY = "care-vitals:show-extras";
+
+/** Allergies and previous visit: two extra calls, made only when this section is open. */
+function Extras({ patientId, currentIds }: { patientId: string; currentIds: Set<string> }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(EXTRAS_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem(EXTRAS_KEY, open ? "0" : "1");
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const { extras, error } = useExtras(patientId, currentIds, open);
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] font-semibold text-[#0E3B33] hover:bg-[#F3F6F4]"
+      >
+        {t("vitals__extras")}
+        <span aria-hidden>{open ? "▴" : "▾"}</span>
+      </button>
+      {open &&
+        (error ? (
+          <Message error>{t(`vitals__error_${error}`)}</Message>
+        ) : !extras ? (
+          <Message>{t("vitals__loading")}</Message>
+        ) : (
+          <>
+            <AllergyBox names={extras.allergies.map((a) => a.code?.display || t("vitals__allergy_unknown"))} />
+            {extras.previous && <PreviousVisit date={extras.previous.date} vitals={extras.previous.vitals} />}
+          </>
+        ))}
     </div>
   );
 }

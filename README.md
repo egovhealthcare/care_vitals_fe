@@ -14,8 +14,7 @@ No change to `care` or `care_fe`, and no backend plugin.
 - This visit's vitals: BP, Pulse, Temp, SpO2, Resp. rate, RBS, Weight, BMI
 - High / Low flags, age-aware (`src/lib/thresholds.js`)
 - When and by whom the vitals were recorded
-- Active allergies
-- BP / weight / RBS from the previous visit, if recorded
+- Active allergies and BP / weight / RBS from the previous visit, on demand
 
 Minimise, refresh, drag by the header (double-click to dock again). Refreshes every 60 seconds.
 Read-only: it sends only `GET` requests, with the signed-in user's own token, to `window.CARE_API_URL`.
@@ -34,15 +33,19 @@ Every plugin that provides `Scribe` is rendered, so this coexists with `care_scr
 `QuestionnaireFormSide` with `{ patientId, encounterId, facilityId }`) would let this and other
 form-side widgets render in the layout instead of floating, without using the Scribe slot.
 
-## API calls (all GET)
+## API calls
 
-- `/api/v1/patient/{id}/`
-- `/api/v1/patient/{id}/observation/?encounter={eid}&limit=200` (paged), and the same filtered by vital `codes`
-- `/api/v1/patient/{id}/observation/?codes=...` (previous visit)
-- `/api/v1/patient/{id}/allergy_intolerance/?limit=50`
-- `/api/v1/patient/{id}/questionnaire_response/?encounter={eid}&limit=30` (BP saved only in form answers)
+| When | Call |
+| --- | --- |
+| Every load and every 60 s | `POST /api/v1/patient/{id}/observation/analyse/?encounter={eid}`: latest value per vital code (19 codes, `page_size: 2`) |
+| Once per patient | `GET /api/v1/patient/{id}/` (name, and age for the child thresholds) |
+| Only when "Allergies & previous visit" is opened | `GET /api/v1/patient/{id}/allergy_intolerance/?limit=50` and `analyse` without the encounter filter |
 
-Vitals are matched by LOINC / SNOMED code first, then by name.
+`analyse` is a read-only query endpoint that takes its codes in a POST body; the plugin never
+creates or changes records. It matches by code and system only, so vitals must be recorded with
+one of the codes in `ANALYSE_CODES` (`src/lib/vitals.ts`). The open/closed state of the extra
+section is remembered per browser. In dev, React StrictMode runs effects twice; the first request
+is aborted.
 
 ## Thresholds
 

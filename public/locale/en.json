@@ -22,5 +22,6 @@
   "vitals__error_forbidden": "You don't have permission to view this patient's vitals.",
   "vitals__error_failed": "Could not load vitals. Press ↻ to try again.",
   "vitals__male_short": "M",
-  "vitals__female_short": "F"
+  "vitals__female_short": "F",
+  "vitals__extras": "Allergies & previous visit"
 }
