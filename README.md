@@ -1,0 +1,95 @@
+# care_vitals_fe
+
+A [care_fe](https://github.com/ohcnetwork/care_fe) frontend plugin that shows the encounter's vitals
+and the patient's allergies in a floating panel while a doctor fills an encounter form. It is the
+plugin version of the CARE Vitals Widget Chrome extension (v1.2.0) piloted at Ramgarh District
+(hmis.jharkhand.gov.in), generated with [care_scaffold](https://github.com/ohcnetwork/care_scaffold).
+No change to `care` or `care_fe`, and no backend plugin.
+
+![Vitals panel on the questionnaire fill page](docs/vitals-panel.png)
+
+## What the panel shows
+
+- Patient name, age and sex
+- This visit's vitals: BP, Pulse, Temp, SpO2, Resp. rate, RBS, Weight, BMI
+- High / Low flags, age-aware (`src/lib/thresholds.js`)
+- When and by whom the vitals were recorded
+- Active allergies
+- BP / weight / RBS from the previous visit, if recorded
+
+Minimise, refresh, drag by the header (double-click to dock again). Refreshes every 60 seconds.
+Read-only: it sends only `GET` requests, with the signed-in user's own token, to `window.CARE_API_URL`.
+
+## How it plugs in
+
+care_fe has one extension point on the questionnaire fill page today: `Scribe`
+(`src/components/QuestionnaireV2/fill/FillPageBody.tsx`). The manifest registers `VitalsPanel` there.
+The component ignores the slot's props, renders nothing in place, and mounts a fixed-position panel
+on `document.body` for the encounter in the URL. It removes the panel when the form page unmounts.
+
+Every plugin that provides `Scribe` is rendered, so this coexists with `care_scribe`.
+
+**Ask for core:** a generic side-panel extension point on the fill page (for example
+`QuestionnaireFormSide` with `{ patientId, encounterId, facilityId }`) would let this and other
+form-side widgets render in the layout instead of floating, without using the Scribe slot.
+
+## API calls (all GET)
+
+- `/api/v1/patient/{id}/`
+- `/api/v1/patient/{id}/observation/?encounter={eid}&limit=200` (paged), and the same filtered by vital `codes`
+- `/api/v1/patient/{id}/observation/?codes=...` (previous visit)
+- `/api/v1/patient/{id}/allergy_intolerance/?limit=50`
+- `/api/v1/patient/{id}/questionnaire_response/?encounter={eid}&limit=30` (BP saved only in form answers)
+
+Vitals are matched by LOINC / SNOMED code first, then by name.
+
+## Thresholds
+
+Adults (18+ or unknown age): BP >= 140/90 high, systolic < 90 low; pulse > 100 / < 60;
+temp >= 99.5 F / < 95 F; SpO2 < 94; resp. rate > 24 / < 12; RBS >= 140 high, < 70 low.
+Children: BP and pulse not flagged; under 5 years, IMNCI fast-breathing cut-offs (60 / 50 / 40);
+infants under 2 months: temperature low below 95.9 F.
+Sources: NP-NCD Operational Guidelines 2023, ICMR Standard Treatment Workflows, ICMR Antimicrobial
+Treatment Guidelines 2019, MoHFW IMNCI. Screening flags only; the doctor decides.
+
+## Develop
+
+```bash
+npm install
+npm run dev        # build, then preview on :5273 with a build watcher
+```
+
+Run care_fe with the plugin enabled:
+
+```bash
+REACT_ENABLED_APPS="ohcnetwork/care_vitals_fe@localhost:5273/assets/remoteEntry.js" \
+  REACT_CARE_API_URL="http://127.0.0.1:9000" npm run dev
+```
+
+Open any encounter form (`/facility/…/patient/…/encounter/…/questionnaire/…`). There is no HMR across
+the federation boundary: hard-reload care_fe after a plugin rebuild.
+
+## Deploy
+
+Build (`npm run build`), host `dist/` (for example on GitHub Pages), and add the plugin to the
+deployment's `REACT_ENABLED_APPS` or plug config, e.g. `<org>/care_vitals_fe` for GitHub Pages
+or `<org>/care_vitals_fe@<host>/assets/remoteEntry.js`.
+
+## Tested
+
+care_fe `develop` at ef60eab8 (3 Dec 2026) with care `develop`, locally.
+Not yet tested on the Jharkhand 3.0 build.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `src/manifest.tsx` | Plugin manifest: registers `VitalsPanel` on `Scribe` |
+| `src/components/VitalsPanel.tsx` | Starts and stops the panel with the form page |
+| `src/lib/vitalsPanel.js` | Data loading and rendering (ported from the extension) |
+| `src/lib/thresholds.js` | High / Low limits and urgent findings |
+| `src/style/vitals-panel.css` | Panel styles, injected while the panel is shown |
+
+## License
+
+MIT
