@@ -1,1 +1,26 @@
-{}
+{
+  "vitals__title": "Vitals",
+  "vitals__refresh": "Refresh",
+  "vitals__minimise": "Minimise",
+  "vitals__open": "Open",
+  "vitals__drag_hint": "Drag to move · click to minimise · double-click to put back on the right",
+  "vitals__loading": "Loading…",
+  "vitals__no_vitals": "No vitals recorded in CARE for this visit yet. Please check with the nursing station.",
+  "vitals__patient_unconfirmed": "Could not confirm the patient name. Check before relying on these values.",
+  "vitals__child_note": "Child: adult pulse / BP flags are off.",
+  "vitals__child_note_imnci": "Child: adult pulse / BP flags are off; breathing uses IMNCI fast-breathing cut-offs.",
+  "vitals__high": "High",
+  "vitals__low": "Low",
+  "vitals__invalid": "invalid entry",
+  "vitals__today": "Today",
+  "vitals__allergy": "Allergy",
+  "vitals__allergy_none": "Allergy: none recorded",
+  "vitals__allergy_unknown": "Unknown",
+  "vitals__previous_visit": "Previous visit",
+  "vitals__updated": "Updated {{time}} · view only",
+  "vitals__error_session": "Your session has expired. Refresh the page and log in again.",
+  "vitals__error_forbidden": "You don't have permission to view this patient's vitals.",
+  "vitals__error_failed": "Could not load vitals. Press ↻ to try again.",
+  "vitals__male_short": "M",
+  "vitals__female_short": "F"
+}

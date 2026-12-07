@@ -1,9 +1,9 @@
 # care_vitals_fe
 
 A [care_fe](https://github.com/ohcnetwork/care_fe) frontend plugin that shows the encounter's vitals
-and the patient's allergies in a floating panel while a doctor fills an encounter form. It is the
-plugin version of the CARE Vitals Widget Chrome extension (v1.2.0) piloted at Ramgarh District
-(hmis.jharkhand.gov.in), generated with [care_scaffold](https://github.com/ohcnetwork/care_scaffold).
+and the patient's allergies in a floating panel while a doctor fills an encounter form. It replaces
+the CARE Vitals Widget Chrome extension (v1.2.0) piloted at Ramgarh District (hmis.jharkhand.gov.in)
+and is written as React components, generated with [care_scaffold](https://github.com/ohcnetwork/care_scaffold).
 No change to `care` or `care_fe`, and no backend plugin.
 
 ![Vitals panel on the questionnaire fill page](docs/vitals-panel.png)
@@ -24,8 +24,9 @@ Read-only: it sends only `GET` requests, with the signed-in user's own token, to
 
 care_fe has one extension point on the questionnaire fill page today: `Scribe`
 (`src/components/QuestionnaireV2/fill/FillPageBody.tsx`). The manifest registers `VitalsPanel` there.
-The component ignores the slot's props, renders nothing in place, and mounts a fixed-position panel
-on `document.body` for the encounter in the URL. It removes the panel when the form page unmounts.
+The component ignores the slot's props and renders the panel through a React portal on
+`document.body` (inside the plugin's scoped Tailwind container), so it stays fixed on screen. It
+unmounts with the form page.
 
 Every plugin that provides `Scribe` is rendered, so this coexists with `care_scribe`.
 
@@ -85,10 +86,15 @@ Not yet tested on the Jharkhand 3.0 build.
 | Path | Purpose |
 | --- | --- |
 | `src/manifest.tsx` | Plugin manifest: registers `VitalsPanel` on `Scribe` |
-| `src/components/VitalsPanel.tsx` | Starts and stops the panel with the form page |
-| `src/lib/vitalsPanel.js` | Data loading and rendering (ported from the extension) |
-| `src/lib/thresholds.js` | High / Low limits and urgent findings |
-| `src/style/vitals-panel.css` | Panel styles, injected while the panel is shown |
+| `src/components/VitalsPanel.tsx` | Panel UI: header, vital rows, allergies, previous visit |
+| `src/hooks/useVitals.ts` | Loads and refreshes the data; aborts stale requests on patient change |
+| `src/hooks/useEncounterRoute.ts` | Patient and encounter ids from the URL |
+| `src/hooks/useFloatingPanel.ts` | Minimise, drag and dock, remembered per browser |
+| `src/lib/vitals.ts` | Pure parsing: code/name matching, BP pairing, BMI, previous visit, age |
+| `src/lib/thresholds.ts` | High / Low limits |
+| `src/lib/api.ts` | Read-only GET with the user's token |
+| `src/style/index.css` | Tailwind build scoped to `.care-vitals-container`, injected while shown |
+| `public/locale/en.json` | Strings, prefixed `vitals__` |
 
 ## License
 
