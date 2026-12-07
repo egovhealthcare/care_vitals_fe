@@ -6,6 +6,7 @@ import pluginCss from "@/style/index.css?inline";
 
 import { useEncounterRoute } from "@/hooks/useEncounterRoute";
 import { useFloatingPanel } from "@/hooks/useFloatingPanel";
+import { usePluginStrings } from "@/hooks/usePluginStrings";
 import { type VitalsData, type VitalsError, useVitals } from "@/hooks/useVitals";
 import { cn } from "@/lib/cn";
 import { type Flag, flagFor } from "@/lib/thresholds";
@@ -50,6 +51,7 @@ const personName = (u?: UserRef) => [u?.first_name, u?.last_name].filter(Boolean
  * document.body so it stays fixed on screen regardless of the page layout.
  */
 export default function VitalsPanel() {
+  usePluginStrings();
   usePluginStyles();
   const route = useEncounterRoute();
   if (!route) return null;

@@ -94,7 +94,7 @@ Not yet tested on the Jharkhand 3.0 build.
 | `src/lib/thresholds.ts` | High / Low limits |
 | `src/lib/api.ts` | Read-only GET with the user's token |
 | `src/style/index.css` | Tailwind build scoped to `.care-vitals-container`, injected while shown |
-| `public/locale/en.json` | Strings, prefixed `vitals__` |
+| `src/locale/en.json` | Strings, prefixed `vitals__`; bundled and registered with the host i18n (`usePluginStrings`) |
 
 ## License
 
