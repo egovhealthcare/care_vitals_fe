@@ -63,7 +63,7 @@ export default function VitalsPanel() {
 
 function Panel({ patientId, encounterId }: { patientId: string; encounterId: string }) {
   const { t } = useTranslation();
-  const { data, error, loading, refresh } = useVitals(patientId, encounterId);
+  const { data, error } = useVitals(patientId, encounterId);
   const { panelRef, minimised, setMinimised, position, onHeaderPointerDown, onHeaderClick, dock } = useFloatingPanel();
 
   return (
@@ -88,9 +88,6 @@ function Panel({ patientId, encounterId }: { patientId: string; encounterId: str
       >
         <b className="text-[13px] tracking-[.06em] uppercase">{t("vitals__title")}</b>
         <span className="flex gap-1">
-          <HeaderButton label={t("vitals__refresh")} onClick={refresh}>
-            <span className={cn(loading && "inline-block animate-spin")}>↻</span>
-          </HeaderButton>
           <HeaderButton label={minimised ? t("vitals__open") : t("vitals__minimise")} onClick={() => setMinimised(!minimised)}>
             {minimised ? "▢" : "—"}
           </HeaderButton>
@@ -124,7 +121,7 @@ function PanelBody({ data, error }: { data: VitalsData | null; error: VitalsErro
   if (error && !data) return <Message error>{t(`vitals__error_${error}`)}</Message>;
   if (!data) return <Message>{t("vitals__loading")}</Message>;
 
-  const { patient, current, updatedAt } = data;
+  const { patient, current, loadedAt } = data;
   const ageMonths = ageInMonths(patient);
   const sex = patient?.gender === "male" ? t("vitals__male_short") : patient?.gender === "female" ? t("vitals__female_short") : "";
   const newest = newestReading(current);
@@ -153,7 +150,7 @@ function PanelBody({ data, error }: { data: VitalsData | null; error: VitalsErro
         <Message>{t("vitals__no_vitals")}</Message>
       )}
       <div className="border-t border-[#EEF2EF] px-3 py-1.5 text-[10.5px] text-[#8A9893]">
-        {t("vitals__updated", { time: updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}
+        {t("vitals__loaded", { time: loadedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}
       </div>
     </>
   );

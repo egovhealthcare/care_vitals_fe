@@ -1,6 +1,5 @@
 {
   "vitals__title": "Last vitals",
-  "vitals__refresh": "Refresh",
   "vitals__minimise": "Minimise",
   "vitals__open": "Open",
   "vitals__drag_hint": "Drag to move · click to minimise · double-click to put back on the right",
@@ -13,10 +12,10 @@
   "vitals__low": "Low",
   "vitals__invalid": "invalid entry",
   "vitals__today": "Today",
-  "vitals__updated": "Updated {{time}} · view only",
   "vitals__error_session": "Your session has expired. Refresh the page and log in again.",
   "vitals__error_forbidden": "You don't have permission to view this patient's vitals.",
-  "vitals__error_failed": "Could not load vitals. Press ↻ to try again.",
+  "vitals__error_failed": "Could not load vitals. Reopen the form to try again.",
   "vitals__male_short": "M",
-  "vitals__female_short": "F"
+  "vitals__female_short": "F",
+  "vitals__loaded": "Loaded {{time}} · view only"
 }

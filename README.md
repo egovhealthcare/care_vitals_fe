@@ -15,7 +15,7 @@ No change to `care` or `care_fe`, and no backend plugin.
 - High / Low flags, age-aware (`src/lib/thresholds.js`)
 - When and by whom the vitals were recorded
 
-Minimise, refresh, drag by the header (double-click to dock again). Refreshes every 60 seconds.
+Minimise and drag by the header (double-click to dock again). Loaded once when the form opens.
 Read-only: it sends only `GET` requests, with the signed-in user's own token, to `window.CARE_API_URL`.
 
 ## How it plugs in
@@ -36,8 +36,8 @@ form-side widgets render in the layout instead of floating, without using the Sc
 
 | When | Call |
 | --- | --- |
-| Every load and every 60 s | `POST /api/v1/patient/{id}/observation/analyse/?encounter={eid}`: latest value per vital code (19 codes, `page_size: 2`) |
-| Once per patient | `GET /api/v1/patient/{id}/` (name, and age for the child thresholds) |
+| Once, when the form opens | `POST /api/v1/patient/{id}/observation/analyse/?encounter={eid}`: latest value per vital code (19 codes, `page_size: 2`) |
+| Once, in parallel | `GET /api/v1/patient/{id}/` (name, and age for the child thresholds) |
 
 `analyse` is a read-only query endpoint that takes its codes in a POST body; the plugin never
 creates or changes records. It matches by code and system only, so vitals must be recorded with
@@ -87,7 +87,7 @@ Not yet tested on the Jharkhand 3.0 build.
 | --- | --- |
 | `src/manifest.tsx` | Plugin manifest: registers `VitalsPanel` on `Scribe` |
 | `src/components/VitalsPanel.tsx` | Panel UI: header, patient line, vital rows |
-| `src/hooks/useVitals.ts` | Loads and refreshes the data; aborts stale requests on patient change |
+| `src/hooks/useVitals.ts` | Loads the data once; aborts a stale request on patient change |
 | `src/hooks/useEncounterRoute.ts` | Patient and encounter ids from the URL |
 | `src/hooks/useFloatingPanel.ts` | Minimise, drag and dock, remembered per browser |
 | `src/lib/vitals.ts` | Pure parsing: code matching, BP pairing, BMI, age |

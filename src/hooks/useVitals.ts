@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiError, get, post } from "@/lib/api";
 import {
@@ -13,7 +13,7 @@ export interface VitalsData {
   patientId: string;
   patient: Patient | null;
   current: CurrentVitals;
-  updatedAt: Date;
+  loadedAt: Date;
 }
 
 export type VitalsError = "session" | "forbidden" | "failed";
@@ -40,62 +40,35 @@ const errorOf = (e: unknown): VitalsError => {
 };
 
 /**
- * Loads this encounter's vitals and refreshes them every `refreshMs`.
- * Vitals: one `observation/analyse` call per load. The patient record (name,
- * and age for the child thresholds) is read once per patient.
+ * Loads this encounter's vitals once: one `observation/analyse` call and the
+ * patient record (name, and age for the child thresholds), in parallel.
  * Changing the ids aborts the request in flight and clears the data, so a
  * response for another patient is never shown.
  */
-export function useVitals(patientId: string | undefined, encounterId: string | undefined, refreshMs = 60_000) {
+export function useVitals(patientId: string | undefined, encounterId: string | undefined) {
   const [data, setData] = useState<VitalsData | null>(null);
   const [error, setError] = useState<VitalsError | null>(null);
-  const [loading, setLoading] = useState(false);
-  const controller = useRef<AbortController | null>(null);
-  const patientCache = useRef<{ id: string; patient: Patient | null } | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (!patientId || !encounterId) return;
-    controller.current?.abort();
-    const c = new AbortController();
-    controller.current = c;
-    setLoading(true);
-    try {
-      const cached = patientCache.current?.id === patientId ? patientCache.current.patient : undefined;
-      const [observations, patient] = await Promise.all([
-        analyse(patientId, encounterId, 2, c.signal),
-        cached !== undefined
-          ? cached
-          : get<Patient>(`/api/v1/patient/${encodeURIComponent(patientId)}/`, c.signal).catch((e) => {
-              if (c.signal.aborted) throw e;
-              return null;
-            }),
-      ]);
-      if (c.signal.aborted) return;
-      if (patient) patientCache.current = { id: patientId, patient };
-      setData({
-        patientId,
-        patient,
-        current: latestVitals(observations),
-        updatedAt: new Date(),
-      });
-      setError(null);
-    } catch (e) {
-      if (!c.signal.aborted) setError(errorOf(e));
-    } finally {
-      if (!c.signal.aborted) setLoading(false);
-    }
-  }, [patientId, encounterId]);
 
   useEffect(() => {
     setData(null);
     setError(null);
-    refresh();
-    const timer = setInterval(refresh, refreshMs);
-    return () => {
-      clearInterval(timer);
-      controller.current?.abort();
-    };
-  }, [refresh, refreshMs]);
+    if (!patientId || !encounterId) return;
+    const c = new AbortController();
+    Promise.all([
+      analyse(patientId, encounterId, 2, c.signal),
+      get<Patient>(`/api/v1/patient/${encodeURIComponent(patientId)}/`, c.signal).catch((e) => {
+        if (c.signal.aborted) throw e;
+        return null;
+      }),
+    ])
+      .then(([observations, patient]) => {
+        if (!c.signal.aborted) setData({ patientId, patient, current: latestVitals(observations), loadedAt: new Date() });
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) setError(errorOf(e));
+      });
+    return () => c.abort();
+  }, [patientId, encounterId]);
 
-  return { data, error, loading, refresh };
+  return { data, error };
 }
