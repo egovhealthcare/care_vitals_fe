@@ -7,10 +7,6 @@ export class ApiError extends Error {
   }
 }
 
-interface Page<T> {
-  results: T[];
-}
-
 async function request<T>(path: string, init: RequestInit, signal?: AbortSignal): Promise<T> {
   const token = localStorage.getItem(TOKEN_KEY);
   if (!token) throw new ApiError(401);
@@ -34,13 +30,3 @@ export const get = <T>(path: string, signal?: AbortSignal) => request<T>(path, {
  */
 export const post = <T>(path: string, body: unknown, signal?: AbortSignal) =>
   request<T>(path, { method: "POST", body: JSON.stringify(body) }, signal);
-
-/** Like get(), but returns an empty page instead of throwing (for optional sections). */
-export async function getPage<T>(path: string, signal?: AbortSignal): Promise<T[]> {
-  try {
-    return (await get<Page<T>>(path, signal)).results ?? [];
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    return [];
-  }
-}

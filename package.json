@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Shows the encounter's vitals and allergies beside the CARE form",
+  "description": "Shows the encounter's latest vitals beside the CARE form",
   "license": "MIT",
   "scripts": {
     "dev": "node dev.mjs",

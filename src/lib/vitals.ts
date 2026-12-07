@@ -43,12 +43,6 @@ export interface Patient {
   year_of_birth?: number;
 }
 
-export interface Allergy {
-  code?: Coding;
-  clinical_status?: string;
-  verification_status?: string;
-}
-
 export interface ValueReading {
   kind: "value";
   value: number | null;
@@ -244,21 +238,6 @@ export function newestReading(cur: CurrentVitals): Reading | undefined {
     .sort((a, b) => timeOf(b.at) - timeOf(a.at))[0];
 }
 
-/**
- * Vitals from the most recent earlier day that are not part of this encounter.
- * The observation list API does not return the encounter, so "previous visit"
- * means the latest day with vitals outside the current encounter's observations.
- */
-export function previousVisit(all: Observation[], currentIds: Set<string>): { date: string; vitals: CurrentVitals } | null {
-  const older = [...all]
-    .filter((o) => !currentIds.has(o.id) && kindOf(o))
-    .sort((a, b) => timeOf(b.effective_datetime) - timeOf(a.effective_datetime));
-  const first = older[0];
-  if (!first?.effective_datetime) return null;
-  const day = first.effective_datetime.slice(0, 10);
-  return { date: first.effective_datetime, vitals: latestVitals(older.filter((o) => o.effective_datetime?.slice(0, 10) === day)) };
-}
-
 /** Age in completed months from date_of_birth, else year_of_birth. */
 export function ageInMonths(p?: Patient | null): number | null {
   const now = new Date();
@@ -273,21 +252,3 @@ export function ageInMonths(p?: Patient | null): number | null {
 
 export const ageLabel = (months: number | null) =>
   months == null ? "" : months < 24 ? `${months} mo` : `${Math.floor(months / 12)} y`;
-
-export function activeAllergies(list: Allergy[]): Allergy[] {
-  return list.filter(
-    (a) =>
-      !["inactive", "resolved"].includes(a.clinical_status || "") &&
-      !["entered_in_error", "refuted"].includes(a.verification_status || ""),
-  );
-}
-
-export function mergeById(...lists: (Observation[] | undefined)[]): Observation[] {
-  const seen = new Set<string>();
-  const out: Observation[] = [];
-  for (const list of lists) for (const o of list ?? []) if (o && !seen.has(o.id)) {
-    seen.add(o.id);
-    out.push(o);
-  }
-  return out;
-}

@@ -1,29 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError, get, getPage, post } from "@/lib/api";
+import { ApiError, get, post } from "@/lib/api";
 import {
   ANALYSE_CODES,
-  type Allergy,
   type CurrentVitals,
   type Observation,
   type Patient,
-  activeAllergies,
   latestVitals,
-  previousVisit,
 } from "@/lib/vitals";
 
 export interface VitalsData {
   patientId: string;
   patient: Patient | null;
   current: CurrentVitals;
-  /** Ids of this encounter's observations, to tell the previous visit apart. */
-  currentIds: Set<string>;
   updatedAt: Date;
-}
-
-export interface ExtrasData {
-  allergies: Allergy[];
-  previous: { date: string; vitals: CurrentVitals } | null;
 }
 
 export type VitalsError = "session" | "forbidden" | "failed";
@@ -32,9 +22,9 @@ interface AnalyseResponse {
   results: { code: { code: string }; results: Observation[] }[];
 }
 
-/** One call: the latest observation for each vital code, optionally within an encounter. */
-async function analyse(patientId: string, encounterId: string | null, pageSize: number, signal: AbortSignal) {
-  const query = encounterId ? `?encounter=${encodeURIComponent(encounterId)}` : "";
+/** One call: the latest observations for each vital code in this encounter. */
+async function analyse(patientId: string, encounterId: string, pageSize: number, signal: AbortSignal) {
+  const query = `?encounter=${encodeURIComponent(encounterId)}`;
   const res = await post<AnalyseResponse>(
     `/api/v1/patient/${encodeURIComponent(patientId)}/observation/analyse/${query}`,
     // Systolic and diastolic come as separate codes; 2 per code lets them pair within 30 minutes.
@@ -86,7 +76,6 @@ export function useVitals(patientId: string | undefined, encounterId: string | u
         patientId,
         patient,
         current: latestVitals(observations),
-        currentIds: new Set(observations.map((o) => o.id)),
         updatedAt: new Date(),
       });
       setError(null);
@@ -109,38 +98,4 @@ export function useVitals(patientId: string | undefined, encounterId: string | u
   }, [refresh, refreshMs]);
 
   return { data, error, loading, refresh };
-}
-
-/**
- * Allergies and previous-visit vitals: loaded only when the user opens that
- * section (two calls), and again when the patient changes.
- */
-export function useExtras(patientId: string | undefined, currentIds: Set<string> | undefined, enabled: boolean) {
-  const [extras, setExtras] = useState<ExtrasData | null>(null);
-  const [error, setError] = useState<VitalsError | null>(null);
-
-  useEffect(() => {
-    setExtras(null);
-    setError(null);
-  }, [patientId]);
-
-  useEffect(() => {
-    if (!enabled || !patientId || !currentIds || extras) return;
-    const c = new AbortController();
-    const pid = encodeURIComponent(patientId);
-    Promise.all([
-      getPage<Allergy>(`/api/v1/patient/${pid}/allergy_intolerance/?limit=50`, c.signal),
-      // Without the encounter filter; this encounter's readings are excluded by id.
-      analyse(patientId, null, 6, c.signal),
-    ])
-      .then(([allergies, all]) => {
-        if (!c.signal.aborted) setExtras({ allergies: activeAllergies(allergies), previous: previousVisit(all, currentIds) });
-      })
-      .catch((e) => {
-        if (!c.signal.aborted) setError(errorOf(e));
-      });
-    return () => c.abort();
-  }, [enabled, patientId, currentIds, extras]);
-
-  return { extras, error };
 }

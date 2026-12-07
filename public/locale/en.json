@@ -1,5 +1,5 @@
 {
-  "vitals__title": "Vitals",
+  "vitals__title": "Last vitals",
   "vitals__refresh": "Refresh",
   "vitals__minimise": "Minimise",
   "vitals__open": "Open",
@@ -13,15 +13,10 @@
   "vitals__low": "Low",
   "vitals__invalid": "invalid entry",
   "vitals__today": "Today",
-  "vitals__allergy": "Allergy",
-  "vitals__allergy_none": "Allergy: none recorded",
-  "vitals__allergy_unknown": "Unknown",
-  "vitals__previous_visit": "Previous visit",
   "vitals__updated": "Updated {{time}} · view only",
   "vitals__error_session": "Your session has expired. Refresh the page and log in again.",
   "vitals__error_forbidden": "You don't have permission to view this patient's vitals.",
   "vitals__error_failed": "Could not load vitals. Press ↻ to try again.",
   "vitals__male_short": "M",
-  "vitals__female_short": "F",
-  "vitals__extras": "Allergies & previous visit"
+  "vitals__female_short": "F"
 }

@@ -1,7 +1,7 @@
 # care_vitals_fe
 
-A [care_fe](https://github.com/ohcnetwork/care_fe) frontend plugin that shows the encounter's vitals
-and the patient's allergies in a floating panel while a doctor fills an encounter form. It replaces
+A [care_fe](https://github.com/ohcnetwork/care_fe) frontend plugin that shows the encounter's latest vitals
+in a floating panel while a doctor fills an encounter form. It replaces
 the CARE Vitals Widget Chrome extension (v1.2.0) piloted at Ramgarh District (hmis.jharkhand.gov.in)
 and is written as React components, generated with [care_scaffold](https://github.com/ohcnetwork/care_scaffold).
 No change to `care` or `care_fe`, and no backend plugin.
@@ -14,7 +14,6 @@ No change to `care` or `care_fe`, and no backend plugin.
 - This visit's vitals: BP, Pulse, Temp, SpO2, Resp. rate, RBS, Weight, BMI
 - High / Low flags, age-aware (`src/lib/thresholds.js`)
 - When and by whom the vitals were recorded
-- Active allergies and BP / weight / RBS from the previous visit, on demand
 
 Minimise, refresh, drag by the header (double-click to dock again). Refreshes every 60 seconds.
 Read-only: it sends only `GET` requests, with the signed-in user's own token, to `window.CARE_API_URL`.
@@ -39,12 +38,10 @@ form-side widgets render in the layout instead of floating, without using the Sc
 | --- | --- |
 | Every load and every 60 s | `POST /api/v1/patient/{id}/observation/analyse/?encounter={eid}`: latest value per vital code (19 codes, `page_size: 2`) |
 | Once per patient | `GET /api/v1/patient/{id}/` (name, and age for the child thresholds) |
-| Only when "Allergies & previous visit" is opened | `GET /api/v1/patient/{id}/allergy_intolerance/?limit=50` and `analyse` without the encounter filter |
 
 `analyse` is a read-only query endpoint that takes its codes in a POST body; the plugin never
 creates or changes records. It matches by code and system only, so vitals must be recorded with
-one of the codes in `ANALYSE_CODES` (`src/lib/vitals.ts`). The open/closed state of the extra
-section is remembered per browser. In dev, React StrictMode runs effects twice; the first request
+one of the codes in `ANALYSE_CODES` (`src/lib/vitals.ts`). In dev, React StrictMode runs effects twice; the first request
 is aborted.
 
 ## Thresholds
@@ -89,11 +86,11 @@ Not yet tested on the Jharkhand 3.0 build.
 | Path | Purpose |
 | --- | --- |
 | `src/manifest.tsx` | Plugin manifest: registers `VitalsPanel` on `Scribe` |
-| `src/components/VitalsPanel.tsx` | Panel UI: header, vital rows, allergies, previous visit |
+| `src/components/VitalsPanel.tsx` | Panel UI: header, patient line, vital rows |
 | `src/hooks/useVitals.ts` | Loads and refreshes the data; aborts stale requests on patient change |
 | `src/hooks/useEncounterRoute.ts` | Patient and encounter ids from the URL |
 | `src/hooks/useFloatingPanel.ts` | Minimise, drag and dock, remembered per browser |
-| `src/lib/vitals.ts` | Pure parsing: code/name matching, BP pairing, BMI, previous visit, age |
+| `src/lib/vitals.ts` | Pure parsing: code matching, BP pairing, BMI, age |
 | `src/lib/thresholds.ts` | High / Low limits |
 | `src/lib/api.ts` | Read-only GET with the user's token |
 | `src/style/index.css` | Tailwind build scoped to `.care-vitals-container`, injected while shown |
