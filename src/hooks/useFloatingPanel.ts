@@ -49,19 +49,24 @@ function clamp(p: Position, el: HTMLElement | null): Position {
 export function useFloatingPanel() {
   const panelRef = useRef<HTMLDivElement>(null);
   const [minimised, setMinimised] = useState(true);
+  // `position` is where the user put the panel (by dragging). `shown` is where it is drawn:
+  // the same spot, moved only as far as needed to fit the current size on screen. Opening
+  // a pill near the edge shifts the card inward, but `position` is kept, so closing it
+  // puts the pill back exactly where it was.
   const [position, setPosition] = useState<Position | null>(() => read<Position | null>(POS_KEY, null));
+  const [shown, setShown] = useState<Position | null>(position);
+  const [resized, setResized] = useState(0);
   const dragged = useRef(false);
 
   useEffect(() => write(OLD_MIN_KEY, null), []);
 
-  // Opening, closing or resizing the window changes the panel's size: keep it on screen.
   useLayoutEffect(() => {
-    if (!position) return;
-    const fixed = clamp(position, panelRef.current);
-    if (fixed.x !== position.x || fixed.y !== position.y) setPosition(fixed);
-  }, [minimised, position]);
+    if (!position) return setShown(null);
+    const fit = clamp(position, panelRef.current);
+    setShown((s) => (s && s.x === fit.x && s.y === fit.y ? s : fit));
+  }, [minimised, position, resized]);
   useEffect(() => {
-    const onResize = () => setPosition((p) => (p ? clamp(p, panelRef.current) : p));
+    const onResize = () => setResized((n) => n + 1);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -133,5 +138,5 @@ export function useFloatingPanel() {
     write(POS_KEY, null);
   }, []);
 
-  return { panelRef, minimised, setMinimised, position, onHeaderPointerDown, onHeaderClick, dock };
+  return { panelRef, minimised, setMinimised, position: shown, onHeaderPointerDown, onHeaderClick, dock };
 }
